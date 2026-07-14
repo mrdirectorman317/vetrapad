@@ -1,0 +1,29 @@
+name: VetraPad
+options:
+  bundleIdPrefix: com.vetra
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  VetraPad:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: VetraPad
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vetra.vetrapad
+        PRODUCT_NAME: VetraPad
+        INFOPLIST_FILE: VetraPad/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "2"      # iPad only
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        # Set your own team id here (or in Xcode's Signing & Capabilities)
+        # DEVELOPMENT_TEAM: XXXXXXXXXX
