@@ -56,9 +56,33 @@ app — a free personal team is fine.
 | Three-finger tap | middle click |
 | Finger tap while drawing | right click (pen + finger combo) |
 | Two-finger drag | scroll |
+| Pencil double-tap (Pencil 2) | GESTURE → right-click (Mac default) |
+| Pencil squeeze (Pencil Pro) | GESTURE → undo (Mac default) |
 
 These live in `InputCaptureView.swift` and are deliberately easy to retune
-(`tapMaxMovement`, `tapMaxDuration`, thresholds).
+(`tapMaxMovement`, `tapMaxDuration`, thresholds). Pencil gesture actions are
+mapped on the Mac side (`AppModel.handleGesture`).
+
+## Feel / polish (the Apple-like part)
+
+`SignalFilters.swift` + `InputCaptureView.swift`:
+
+- **1€ (One Euro) smoothing** on position — a speed-adaptive low-pass that
+  removes hand jitter when you're placing a point but barely touches fast
+  strokes, so lines stay crisp and low-latency. Reset at every pen-down so a
+  new stroke never glides out of the previous one.
+- **Coalesced-touch sampling** — every intermediate Pencil sample the panel
+  captured between display refreshes (up to ~240 Hz) is sent, so quick strokes
+  keep their curvature instead of becoming straight segments.
+- **Pressure curve** — raw Pencil force is normalized, reshaped through a
+  floor/ceiling + gamma curve, and lightly smoothed so pressure doesn't
+  stair-step. All knobs live in `InkTuning`.
+- **Palm rejection** — while the Pencil is touching *or hovering*, wide /
+  near-tip finger contacts are treated as palm and dropped, including
+  retroactively when the palm lands a beat before the tip. Small deliberate
+  taps still pass, so the pen+finger right-click combo keeps working.
+- Predicted touches are intentionally **not** used — they reduce latency for
+  local ink but would make a remote cursor overshoot and snap back.
 
 ## Shared files (important)
 

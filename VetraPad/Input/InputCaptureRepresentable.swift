@@ -19,6 +19,9 @@ struct InputCaptureRepresentable: UIViewRepresentable {
         view.onScroll = { [weak model] dx, dy in
             model?.sendScroll(dx: dx, dy: dy)
         }
+        view.onGesture = { [weak model] id in
+            model?.sendGesture(id: id)
+        }
         view.layout = model.layout
         return view
     }

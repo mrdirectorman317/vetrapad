@@ -66,6 +66,9 @@ final class AppModel: ObservableObject {
     func triggerShortcut(id: UInt16) {
         server.send(.shortcutTrigger(buttonId: id))
     }
+    func sendGesture(id: UInt8) {
+        server.send(.gesture(id: id))
+    }
 
     // MARK: Inbound
 
