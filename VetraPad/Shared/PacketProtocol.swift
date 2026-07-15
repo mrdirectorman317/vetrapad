@@ -41,6 +41,13 @@ public enum MessageType: UInt8 {
     /// and whenever profiles are edited. Payload must fit the UInt16 frame
     /// length (64 KB) — ample for button profiles.
     case profileSync     = 0x09
+    /// Latency probes. The Mac sends PING(seq) once a second; the iPad echoes
+    /// PONG(seq) immediately. Matching seq → true round-trip time for the
+    /// menu-bar latency readout (a bare HEARTBEAT can't measure RTT because
+    /// both ends used to emit them on independent timers). Inbound PINGs also
+    /// double as the iPad's "the Mac is still there" liveness signal.
+    case ping            = 0x0A
+    case pong            = 0x0B
 }
 
 public enum MouseButton: UInt8 {
@@ -62,6 +69,8 @@ public enum Packet {
     case shortcutTrigger(buttonId: UInt16)
     case appChanged(bundleId: String, macScreenWidth: Float, macScreenHeight: Float)
     case profileSync(json: Data)
+    case ping(seq: UInt32)
+    case pong(seq: UInt32)
 }
 
 // MARK: - Encoding
@@ -78,6 +87,8 @@ public extension Packet {
         case .shortcutTrigger: return .shortcutTrigger
         case .appChanged:      return .appChanged
         case .profileSync:     return .profileSync
+        case .ping:            return .ping
+        case .pong:            return .pong
         }
     }
 
@@ -111,11 +122,23 @@ public extension Packet {
             payload.appendFloatLE(h)
         case let .profileSync(json):
             payload.append(json)
+        case let .ping(seq):
+            payload.appendUInt32LE(seq)
+        case let .pong(seq):
+            payload.appendUInt32LE(seq)
+        }
+
+        // A payload longer than the UInt16 length prefix can describe would
+        // desync the stream (the frame would claim fewer bytes than follow).
+        // Refuse to encode instead; senders treat empty Data as "don't send".
+        guard payload.count <= Int(UInt16.max) else {
+            assertionFailure("Packet payload exceeds 64 KB frame limit (\(payload.count) bytes)")
+            return Data()
         }
 
         var frame = Data()
         frame.append(type.rawValue)
-        frame.appendUInt16LE(UInt16(min(payload.count, Int(UInt16.max))))
+        frame.appendUInt16LE(UInt16(payload.count))
         frame.append(payload)
         return frame
     }
@@ -190,6 +213,12 @@ extension Packet {
             return .appChanged(bundleId: bundleId, macScreenWidth: w, macScreenHeight: h)
         case .profileSync:
             return .profileSync(json: Data(payload))
+        case .ping:
+            guard let seq = reader.uint32() else { return nil }
+            return .ping(seq: seq)
+        case .pong:
+            guard let seq = reader.uint32() else { return nil }
+            return .pong(seq: seq)
         }
     }
 }
@@ -198,6 +227,10 @@ extension Packet {
 
 private extension Data {
     mutating func appendUInt16LE(_ value: UInt16) {
+        var v = value.littleEndian
+        withUnsafeBytes(of: &v) { append(contentsOf: $0) }
+    }
+    mutating func appendUInt32LE(_ value: UInt32) {
         var v = value.littleEndian
         withUnsafeBytes(of: &v) { append(contentsOf: $0) }
     }
@@ -221,6 +254,14 @@ private struct ByteReader {
         guard offset + 2 <= bytes.count else { return nil }
         defer { offset += 2 }
         return UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
+    }
+    mutating func uint32() -> UInt32? {
+        guard offset + 4 <= bytes.count else { return nil }
+        defer { offset += 4 }
+        return UInt32(bytes[offset])
+            | (UInt32(bytes[offset + 1]) << 8)
+            | (UInt32(bytes[offset + 2]) << 16)
+            | (UInt32(bytes[offset + 3]) << 24)
     }
     mutating func float() -> Float? {
         guard offset + 4 <= bytes.count else { return nil }

@@ -10,10 +10,12 @@
     <string>1</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <!-- Black launch screen so the app never flashes white before the dark
+         surface appears. LaunchBackground lives in Assets.xcassets. -->
     <key>UILaunchScreen</key>
     <dict>
         <key>UIColorName</key>
-        <string></string>
+        <string>LaunchBackground</string>
     </dict>
     <!-- Landscape only: the surface is designed to mirror the Mac's aspect ratio. -->
     <key>UISupportedInterfaceOrientations~ipad</key>

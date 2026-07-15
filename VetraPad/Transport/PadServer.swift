@@ -27,8 +27,8 @@ public final class PadServer {
     private var listener: NWListener?
     private var connection: NWConnection?
     private let decoder = FrameDecoder()
-    private var heartbeatTimer: Timer?
-    private var lastInboundHeartbeat = Date()
+    private var linkTimer: Timer?
+    private var lastInbound = Date()
 
     public private(set) var state: State = .idle {
         didSet { if state != oldValue { onStateChange?(state) } }
@@ -65,8 +65,8 @@ public final class PadServer {
     }
 
     public func stop() {
-        heartbeatTimer?.invalidate()
-        heartbeatTimer = nil
+        linkTimer?.invalidate()
+        linkTimer = nil
         connection?.cancel()
         connection = nil
         listener?.cancel()
@@ -79,7 +79,9 @@ public final class PadServer {
 
     public func send(_ packet: Packet) {
         guard let connection, case .connected = state else { return }
-        connection.send(content: packet.encoded(), completion: .contentProcessed { _ in })
+        let data = packet.encoded()
+        guard !data.isEmpty else { return }   // encoded() refused (oversize payload)
+        connection.send(content: data, completion: .contentProcessed { _ in })
     }
 
     // MARK: Connection handling
@@ -95,8 +97,8 @@ public final class PadServer {
             switch st {
             case .ready:
                 self.state = .connected
-                self.lastInboundHeartbeat = Date()
-                self.startHeartbeat()
+                self.lastInbound = Date()
+                self.startLinkMonitor()
                 self.receiveLoop()
             case .failed(let err):
                 self.handleDisconnect(reason: err.localizedDescription)
@@ -114,8 +116,11 @@ public final class PadServer {
             [weak self] data, _, isComplete, error in
             guard let self else { return }
             if let data, !data.isEmpty {
+                self.lastInbound = Date()      // any traffic proves the Mac is alive
                 for packet in self.decoder.push(data) {
-                    if case .heartbeat = packet { self.lastInboundHeartbeat = Date() }
+                    if case let .ping(seq) = packet {
+                        self.send(.pong(seq: seq))   // echo for the Mac's RTT readout
+                    }
                     self.onPacket?(packet)
                 }
             }
@@ -132,22 +137,22 @@ public final class PadServer {
     }
 
     private func handleDisconnect(reason: String) {
-        heartbeatTimer?.invalidate()
-        heartbeatTimer = nil
+        linkTimer?.invalidate()
+        linkTimer = nil
         connection?.cancel()
         connection = nil
         // Drop back to listening — the Mac (or a reconnect) can come back.
         if listener != nil { state = .listening } else { state = .idle }
     }
 
-    private func startHeartbeat() {
-        heartbeatTimer?.invalidate()
-        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+    /// The Mac pings once a second; if the link goes quiet for >3s the cable
+    /// was pulled or the Mac app died, so drop back to listening.
+    private func startLinkMonitor() {
+        linkTimer?.invalidate()
+        linkTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self else { return }
-            self.send(.heartbeat)
-            // If the Mac has gone quiet for >3s, consider the link dead.
-            if Date().timeIntervalSince(self.lastInboundHeartbeat) > 3.0 {
-                self.handleDisconnect(reason: "heartbeat timeout")
+            if Date().timeIntervalSince(self.lastInbound) > 3.0 {
+                self.handleDisconnect(reason: "link timeout")
             }
         }
     }

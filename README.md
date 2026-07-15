@@ -31,7 +31,7 @@ binary packet protocol.
 ## Build
 
 The Xcode project is generated from `project.yml` with
-[XcodeGen](https://github.com/yonik/XcodeGen) so the repo stays diff-friendly
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) so the repo stays diff-friendly
 (no checked-in `.pbxproj`).
 
 ```bash

@@ -38,6 +38,16 @@ final class AppModel: ObservableObject {
 
     func stop() { server.stop() }
 
+    /// Called when the app returns to the foreground: iOS may have killed the
+    /// listener while we were suspended. Restart only if it's actually down —
+    /// never yank a live connection out from under the user.
+    func ensureRunning() {
+        switch server.state {
+        case .idle, .failed: server.start()
+        case .listening, .connected: break
+        }
+    }
+
     // MARK: Layout inputs
 
     func updateIpadSize(_ size: CGSize) {
@@ -75,9 +85,9 @@ final class AppModel: ObservableObject {
     private func handleState(_ state: PadServer.State) {
         switch state {
         case .idle:       connected = false; statusText = "Starting…"
-        case .listening:  connected = false; statusText = "Plug in USB-C and open VetraProcesses on the Mac"
+        case .listening:  connected = false; statusText = "Connect the USB\u{2011}C cable and open VetraProcesses on your Mac."
         case .connected:  connected = true;  statusText = "Connected"
-        case let .failed(reason): connected = false; statusText = "Error: \(reason)"
+        case let .failed(reason): connected = false; statusText = "Something went wrong: \(reason)"
         }
     }
 

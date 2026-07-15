@@ -18,6 +18,7 @@ struct ButtonStripView: View {
             }
         }
         .padding(.horizontal, 14)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -25,7 +26,6 @@ struct ButtonStripView: View {
 private struct StripButton: View {
     let button: BarButton
     let action: () -> Void
-    @State private var pressed = false
 
     var body: some View {
         Button(action: action) {
@@ -40,19 +40,27 @@ private struct StripButton: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.vertical, 6)
+            .foregroundStyle(.white.opacity(0.9))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(StripButtonStyle())
+    }
+}
+
+/// Press feedback that reads as physical: the button brightens and settles
+/// slightly under the finger, springing back on release. Driven by the
+/// button style's own isPressed, so highlight and action can never disagree
+/// (the old DragGesture overlay could stick "pressed" if a touch was
+/// cancelled mid-tap).
+private struct StripButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(pressed ? 0.22 : 0.10))
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.24 : 0.08))
             )
-            .foregroundStyle(.white.opacity(0.9))
-        }
-        .buttonStyle(.plain)
-        // Immediate visual feedback so a tap feels instant even before the
-        // Mac reacts.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in pressed = true }
-                .onEnded { _ in pressed = false }
-        )
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.75),
+                       value: configuration.isPressed)
     }
 }

@@ -246,6 +246,9 @@ final class InputCaptureView: UIView, UIPencilInteractionDelegate {
         maxConcurrentFingers = 0
         pencilActiveThisSession = false
         didScroll = false
+        // Fresh filter state so a finger glide never eases out of wherever the
+        // previous stroke's smoothing left off. (Pen-down resets again itself.)
+        smoother.reset()
     }
 
     private func endSession() {
